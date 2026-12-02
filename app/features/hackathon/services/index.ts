@@ -14,6 +14,13 @@ import type {
   SubmitSolutionInput,
   CertificateParticipant,
   CertificateLookupResult,
+  AdminFinalSubmission,
+  FinalEvidenceStatus,
+  FinalReport,
+  FinalReviewStatus,
+  FinalSubmissionListItem,
+  FinalSubmissionSummary,
+  TeamFinalSubmission,
 } from "~/features/hackathon/types";
 
 // A mutation because the backend issues the certificate on first lookup.
@@ -264,5 +271,145 @@ export const UPDATE_MENTOR_STATUS_MUTATION: TypedDocumentNode<
 > = gql`
   mutation UpdateMentorStatus($id: ID!, $input: UpdateReviewStatusInput!) {
     updateMentorStatus(id: $id, input: $input)
+  }
+`;
+
+const TEAM_FINAL_SUBMISSION_FIELDS = `
+  id status version report submittedAt
+  reviewStatus clarificationMessage updatedAt
+`;
+
+export const TEAM_FINAL_SUBMISSION_QUERY: TypedDocumentNode<
+  { teamFinalSubmission: TeamFinalSubmission | null },
+  { accessToken: string }
+> = gql`
+  query TeamFinalSubmission($accessToken: String!) {
+    teamFinalSubmission(accessToken: $accessToken) {
+      ${TEAM_FINAL_SUBMISSION_FIELDS}
+    }
+  }
+`;
+
+export const SAVE_FINAL_SUBMISSION_DRAFT_MUTATION: TypedDocumentNode<
+  { saveTeamFinalSubmissionDraft: TeamFinalSubmission },
+  { accessToken: string; report: FinalReport; expectedVersion: number | null }
+> = gql`
+  mutation SaveTeamFinalSubmissionDraft($accessToken: String!, $report: JSON!, $expectedVersion: Int) {
+    saveTeamFinalSubmissionDraft(accessToken: $accessToken, report: $report, expectedVersion: $expectedVersion) {
+      ${TEAM_FINAL_SUBMISSION_FIELDS}
+    }
+  }
+`;
+
+export const SUBMIT_FINAL_SUBMISSION_MUTATION: TypedDocumentNode<
+  { submitTeamFinalSubmission: TeamFinalSubmission },
+  { accessToken: string; report: FinalReport; expectedVersion: number | null }
+> = gql`
+  mutation SubmitTeamFinalSubmission($accessToken: String!, $report: JSON!, $expectedVersion: Int) {
+    submitTeamFinalSubmission(accessToken: $accessToken, report: $report, expectedVersion: $expectedVersion) {
+      ${TEAM_FINAL_SUBMISSION_FIELDS}
+    }
+  }
+`;
+
+export type AdminFinalSubmissionFilters = {
+  submissionStatus?: string;
+  reviewStatus?: FinalReviewStatus;
+  problemCode?: string;
+  stage?: string;
+  deploymentStatus?: string;
+  revenueStatus?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+};
+
+export const ADMIN_FINAL_SUBMISSIONS_QUERY: TypedDocumentNode<
+  { adminFinalSubmissions: { data: FinalSubmissionListItem[]; pagination: Pagination } },
+  AdminFinalSubmissionFilters
+> = gql`
+  query AdminFinalSubmissions(
+    $submissionStatus: String
+    $reviewStatus: FinalReviewStatus
+    $problemCode: String
+    $stage: String
+    $deploymentStatus: String
+    $revenueStatus: String
+    $search: String
+    $page: Int
+    $limit: Int
+  ) {
+    adminFinalSubmissions(
+      submissionStatus: $submissionStatus
+      reviewStatus: $reviewStatus
+      problemCode: $problemCode
+      stage: $stage
+      deploymentStatus: $deploymentStatus
+      revenueStatus: $revenueStatus
+      search: $search
+      page: $page
+      limit: $limit
+    ) {
+      data {
+        solutionId teamLeadName email phone problemCode solutionTitle solutionStatus teamSize
+        finalSubmissionId submissionStatus stage deploymentStatus revenueStatus reviewStatus
+        evidenceStatus submittedAt updatedAt
+      }
+      pagination { total page limit totalPages }
+    }
+  }
+`;
+
+export const ADMIN_FINAL_SUBMISSION_QUERY: TypedDocumentNode<
+  { adminFinalSubmission: AdminFinalSubmission | null },
+  { solutionId: string }
+> = gql`
+  query AdminFinalSubmission($solutionId: ID!) {
+    adminFinalSubmission(solutionId: $solutionId) {
+      solutionId problemCode solutionTitle solutionStatus
+      team { id fullName email phone isLead }
+      finalSubmissionId submissionStatus report
+      submittedAt draftUpdatedAt reviewStatus evidenceStatus
+      adminNote clarificationMessage reviewedAt reviewedByAdminId
+    }
+  }
+`;
+
+export const ADMIN_FINAL_SUBMISSION_SUMMARY_QUERY: TypedDocumentNode<
+  { adminFinalSubmissionSummary: FinalSubmissionSummary },
+  Record<string, never>
+> = gql`
+  query AdminFinalSubmissionSummary {
+    adminFinalSubmissionSummary {
+      eligibleTeams notStartedTeams draftTeams submittedTeams unreviewedSubmissions
+      needsClarification registeredParticipants activeContributors
+      byStage { key count }
+      byDeploymentStatus { key count }
+      projectsDeployedInField deploymentSites revenueGeneratingProjects
+      revenueByCurrency { currency amount projects }
+      directBeneficiaries { total projects }
+      uniqueUsers { total projects }
+      activeUsers { total projects }
+      organisationsServed { total projects }
+      stakeholderEngagements distinctOrganisationsEngaged adoptionCommitments
+      measuredOutcomes estimatedOutcomes
+    }
+  }
+`;
+
+export const REVIEW_FINAL_SUBMISSION_MUTATION: TypedDocumentNode<
+  { reviewFinalSubmission: boolean },
+  {
+    solutionId: string;
+    input: {
+      reviewStatus: FinalReviewStatus;
+      evidenceStatus: FinalEvidenceStatus;
+      adminNote?: string | null;
+      clarificationMessage?: string | null;
+    };
+  }
+> = gql`
+  mutation ReviewFinalSubmission($solutionId: ID!, $input: ReviewFinalSubmissionInput!) {
+    reviewFinalSubmission(solutionId: $solutionId, input: $input)
   }
 `;

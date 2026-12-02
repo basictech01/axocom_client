@@ -89,3 +89,16 @@ This directory was supplied for use when categorising hackathon problems. Entrie
 | Uttarakhand Jal Sansthan Department, Uttarakhand | https://ujs.uk.gov.in/ |
 | Vigilance Establishment, Uttarakhand | https://vigilance.uk.gov.in/ |
 | Women Empowerment and Child Development Department, Uttarakhand | https://wecd.uk.gov.in/ |
+## Final submission and 90-day report
+
+Team leaders file one final report from the team dashboard (`/UKISHackathon/team`). It covers the delivered solution, the full 90-day journey, ground-level implementation, measured or estimated impact, people reached, revenue received, stakeholder presentations and team contributions. Drafts autosave to the database; each team can submit only once, after which its report is permanently read-only.
+
+Admins review reports in the existing admin dashboard under **Final Submissions**: totals across teams, filters, evidence checks, a private note and a message to the team.
+
+Rules the backend enforces (`axocom_backend/src/utils/final_report.ts`):
+
+- Rejected registrations cannot file; every other registration is counted as an eligible team.
+- Blank counts mean "unknown", not zero. Teams may honestly report no deployment, revenue or engagement.
+- Changing an answer so that deployment, revenue or stakeholder entries no longer apply clears those entries. They are not submitted or counted in the admin totals.
+- Measured outcomes, received revenue and agreed pilots/adoptions require an evidence link.
+- Revenue is totalled per currency only, and grants, investment and projections are kept separate. Team-reported reach is summed per project and may overlap across teams.

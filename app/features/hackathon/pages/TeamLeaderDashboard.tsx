@@ -3,8 +3,10 @@ import { useLazyQuery, useMutation } from "@apollo/client/react";
 import {
   ArrowLeft,
   CheckCircle2,
+  ClipboardCheck,
   Clock3,
   ExternalLink,
+  FileText,
   Loader2,
   LogOut,
   Mail,
@@ -18,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "~/features/hackathon/components/ui/button";
+import { FinalSubmissionForm, FinalSubmissionIntro } from "~/features/hackathon/components/FinalSubmissionForm";
 import { getProblemById } from "~/features/hackathon/lib/data";
 import { isValidNormalizedPhone, normalizeEmail, normalizePhone } from "~/features/hackathon/lib/normalize";
 import { MAX_TEAM_SIZE } from "~/features/hackathon/lib/participation";
@@ -46,6 +49,7 @@ const statusDetails: Record<ReviewStatus, { label: string; icon: typeof Clock3; 
 };
 
 type Credentials = { email: string; phone: string };
+type DashboardSection = "solution" | "team" | "final";
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -65,6 +69,7 @@ export default function TeamLeaderDashboard() {
     prototypeUrl: "",
   });
   const [memberForm, setMemberForm] = useState({ fullName: "", email: "", phone: "" });
+  const [section, setSection] = useState<DashboardSection>("solution");
 
   const [resumeDashboard] = useLazyQuery(TEAM_DASHBOARD_QUERY, { fetchPolicy: "network-only" });
   const [openDashboard, { loading: isSigningIn }] = useMutation(OPEN_TEAM_LEADER_DASHBOARD_MUTATION);
@@ -197,6 +202,7 @@ export default function TeamLeaderDashboard() {
 
   function logout() {
     sessionStorage.removeItem(SESSION_KEY);
+    setSection("solution");
     setDashboard(null);
     setCredentials({ email: "", phone: "" });
   }
@@ -249,6 +255,14 @@ export default function TeamLeaderDashboard() {
   const StatusIcon = status.icon;
   const addedMemberCount = dashboard.members.length;
   const maxAdditionalMembers = MAX_TEAM_SIZE - 1;
+  const canFileFinalReport = dashboard.status !== "rejected";
+  const sections: Array<{ id: DashboardSection; label: string; description: string; icon: typeof FileText }> = [
+    { id: "solution", label: "Solution", description: "Title, description and prototype", icon: FileText },
+    { id: "team", label: "Team", description: `${addedMemberCount + 1} of ${MAX_TEAM_SIZE} members`, icon: UsersRound },
+    ...(canFileFinalReport
+      ? [{ id: "final" as const, label: "Final submission", description: "90-day report and real impact", icon: ClipboardCheck }]
+      : []),
+  ];
 
   return (
     <div className="min-h-screen bg-muted/25 pt-24 pb-16">
@@ -262,43 +276,87 @@ export default function TeamLeaderDashboard() {
           <Button type="button" variant="outline" className="self-start rounded-md" onClick={logout}><LogOut /> Sign out</Button>
         </header>
 
-        <div className="mt-8 grid gap-7 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
-          <form onSubmit={handleSolutionSave} className="border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border px-6 py-5">
-              <div><p className="text-xs font-semibold uppercase text-primary">Submission {dashboard.id}</p><h2 className="mt-1 font-display text-xl font-bold text-foreground">Edit solution</h2></div>
-              {dashboard.prototypeUrl && <a href={dashboard.prototypeUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary" title="Open prototype"><ExternalLink size={20} /></a>}
-            </div>
-            <div className="space-y-5 p-6">
-              <div className="border-l-2 border-primary bg-primary/5 px-4 py-3">
-                <p className="text-xs font-semibold uppercase text-muted-foreground">Problem</p>
-                <p className="mt-1 font-semibold text-foreground">{problem?.title ?? dashboard.problemCode}</p>
-              </div>
-              <div><label htmlFor="solution-title" className="text-sm font-semibold text-foreground">Solution title</label><input id="solution-title" className={`${inputClass} mt-2`} value={solutionForm.solutionTitle} onChange={(event) => setSolutionForm((current) => ({ ...current, solutionTitle: event.target.value }))} required /></div>
-              <div><label htmlFor="solution-description" className="text-sm font-semibold text-foreground">Description</label><textarea id="solution-description" rows={9} className="mt-2 w-full resize-y rounded-md border border-input bg-background p-4 leading-relaxed text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20" value={solutionForm.solutionDescription} onChange={(event) => setSolutionForm((current) => ({ ...current, solutionDescription: event.target.value }))} required /></div>
-              <div><label htmlFor="prototype-url" className="text-sm font-semibold text-foreground">Prototype URL <span className="font-normal text-muted-foreground">(optional)</span></label><input id="prototype-url" type="url" placeholder="https://" className={`${inputClass} mt-2`} value={solutionForm.prototypeUrl} onChange={(event) => setSolutionForm((current) => ({ ...current, prototypeUrl: event.target.value }))} /></div>
-              <Button type="submit" size="lg" className="h-12 rounded-md" disabled={isSaving}>{isSaving ? <Loader2 className="animate-spin" /> : <Save />}{isSaving ? "Saving..." : "Save changes"}</Button>
-            </div>
-          </form>
+        <div className="mt-8 grid gap-7 lg:grid-cols-[240px_minmax(0,1fr)]">
+          <nav aria-label="Dashboard sections" className="flex gap-2 overflow-x-auto lg:sticky lg:top-24 lg:flex-col lg:self-start lg:overflow-visible">
+            {sections.map((item) => {
+              const Icon = item.icon;
+              const isActive = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => setSection(item.id)}
+                  className={`flex shrink-0 items-start gap-3 border px-4 py-3 text-left transition ${isActive ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
+                >
+                  <Icon size={19} className={`mt-0.5 shrink-0 ${isActive ? "text-primary" : ""}`} />
+                  <span>
+                    <span className="block text-sm font-semibold">{item.label}</span>
+                    <span className="hidden text-xs text-muted-foreground lg:block">{item.description}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
 
-          <aside className="space-y-7">
-            <section className="border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-5 py-4"><div className="flex items-center gap-3"><UsersRound className="text-primary" size={21} /><h2 className="font-display text-lg font-bold text-foreground">Team</h2></div><span className="text-sm font-semibold text-muted-foreground">{addedMemberCount + 1} / {MAX_TEAM_SIZE} total</span></div>
-              <div className="divide-y divide-border">
-                <div className="flex gap-3 p-5"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{dashboard.fullName.charAt(0).toUpperCase()}</div><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate font-semibold text-foreground">{dashboard.fullName}</p><span className="bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Lead</span></div><p className="mt-1 truncate text-sm text-muted-foreground">{dashboard.email}</p><p className="text-sm text-muted-foreground">{dashboard.phone}</p></div></div>
-                {dashboard.members.map((member) => <div key={member.id} className="flex gap-3 p-5"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-foreground">{member.fullName.charAt(0).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate font-semibold text-foreground">{member.fullName}</p><p className="mt-1 truncate text-sm text-muted-foreground">{member.email}</p><p className="text-sm text-muted-foreground">{member.phone}</p></div></div>)}
-              </div>
-            </section>
+          <div className="min-w-0">
+            {section === "solution" && (
+              <form onSubmit={handleSolutionSave} className="border border-border bg-card">
+                <div className="flex items-center justify-between border-b border-border px-6 py-5">
+                  <div><p className="text-xs font-semibold uppercase text-primary">Submission {dashboard.id}</p><h2 className="mt-1 font-display text-xl font-bold text-foreground">Edit solution</h2></div>
+                  {dashboard.prototypeUrl && <a href={dashboard.prototypeUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary" title="Open prototype"><ExternalLink size={20} /></a>}
+                </div>
+                <div className="space-y-5 p-6">
+                  <div className="border-l-2 border-primary bg-primary/5 px-4 py-3">
+                    <p className="text-xs font-semibold uppercase text-muted-foreground">Problem</p>
+                    <p className="mt-1 font-semibold text-foreground">{problem?.title ?? dashboard.problemCode}</p>
+                  </div>
+                  <div><label htmlFor="solution-title" className="text-sm font-semibold text-foreground">Solution title</label><input id="solution-title" className={`${inputClass} mt-2`} value={solutionForm.solutionTitle} onChange={(event) => setSolutionForm((current) => ({ ...current, solutionTitle: event.target.value }))} required /></div>
+                  <div><label htmlFor="solution-description" className="text-sm font-semibold text-foreground">Description</label><textarea id="solution-description" rows={9} className="mt-2 w-full resize-y rounded-md border border-input bg-background p-4 leading-relaxed text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20" value={solutionForm.solutionDescription} onChange={(event) => setSolutionForm((current) => ({ ...current, solutionDescription: event.target.value }))} required /></div>
+                  <div><label htmlFor="prototype-url" className="text-sm font-semibold text-foreground">Prototype URL <span className="font-normal text-muted-foreground">(optional)</span></label><input id="prototype-url" type="url" placeholder="https://" className={`${inputClass} mt-2`} value={solutionForm.prototypeUrl} onChange={(event) => setSolutionForm((current) => ({ ...current, prototypeUrl: event.target.value }))} /></div>
+                  <Button type="submit" size="lg" className="h-12 rounded-md" disabled={isSaving}>{isSaving ? <Loader2 className="animate-spin" /> : <Save />}{isSaving ? "Saving..." : "Save changes"}</Button>
+                </div>
+              </form>
+            )}
 
-            {addedMemberCount < maxAdditionalMembers ? <form onSubmit={handleAddMember} className="border border-border bg-card p-5">
-              <div className="flex items-center gap-3"><Plus className="text-primary" size={21} /><h2 className="font-display text-lg font-bold text-foreground">Add member</h2></div>
-              <div className="mt-5 space-y-4">
-                <input aria-label="Member full name" placeholder="Full name" className={inputClass} value={memberForm.fullName} onChange={(event) => setMemberForm((current) => ({ ...current, fullName: event.target.value }))} required />
-                <input aria-label="Member email" type="email" placeholder="Email address" className={inputClass} value={memberForm.email} onChange={(event) => setMemberForm((current) => ({ ...current, email: event.target.value }))} required />
-                <input aria-label="Member phone" type="tel" inputMode="numeric" placeholder="10-digit mobile number" className={inputClass} value={memberForm.phone} onChange={(event) => setMemberForm((current) => ({ ...current, phone: event.target.value }))} required />
-                <Button type="submit" className="h-11 w-full rounded-md" disabled={isAddingMember}>{isAddingMember ? <Loader2 className="animate-spin" /> : <Plus />}{isAddingMember ? "Adding..." : "Add to team"}</Button>
+            {section === "team" && (
+              <div className="grid gap-7 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
+              <section className="border border-border bg-card">
+                <div className="flex items-center justify-between border-b border-border px-5 py-4"><div className="flex items-center gap-3"><UsersRound className="text-primary" size={21} /><h2 className="font-display text-lg font-bold text-foreground">Team</h2></div><span className="text-sm font-semibold text-muted-foreground">{addedMemberCount + 1} / {MAX_TEAM_SIZE} total</span></div>
+                <div className="divide-y divide-border">
+                  <div className="flex gap-3 p-5"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{dashboard.fullName.charAt(0).toUpperCase()}</div><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate font-semibold text-foreground">{dashboard.fullName}</p><span className="bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Lead</span></div><p className="mt-1 truncate text-sm text-muted-foreground">{dashboard.email}</p><p className="text-sm text-muted-foreground">{dashboard.phone}</p></div></div>
+                  {dashboard.members.map((member) => <div key={member.id} className="flex gap-3 p-5"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-foreground">{member.fullName.charAt(0).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate font-semibold text-foreground">{member.fullName}</p><p className="mt-1 truncate text-sm text-muted-foreground">{member.email}</p><p className="text-sm text-muted-foreground">{member.phone}</p></div></div>)}
+                </div>
+              </section>
+
+              {addedMemberCount < maxAdditionalMembers ? <form onSubmit={handleAddMember} className="border border-border bg-card p-5">
+                <div className="flex items-center gap-3"><Plus className="text-primary" size={21} /><h2 className="font-display text-lg font-bold text-foreground">Add member</h2></div>
+                <div className="mt-5 space-y-4">
+                  <input aria-label="Member full name" placeholder="Full name" className={inputClass} value={memberForm.fullName} onChange={(event) => setMemberForm((current) => ({ ...current, fullName: event.target.value }))} required />
+                  <input aria-label="Member email" type="email" placeholder="Email address" className={inputClass} value={memberForm.email} onChange={(event) => setMemberForm((current) => ({ ...current, email: event.target.value }))} required />
+                  <input aria-label="Member phone" type="tel" inputMode="numeric" placeholder="10-digit mobile number" className={inputClass} value={memberForm.phone} onChange={(event) => setMemberForm((current) => ({ ...current, phone: event.target.value }))} required />
+                  <Button type="submit" className="h-11 w-full rounded-md" disabled={isAddingMember}>{isAddingMember ? <Loader2 className="animate-spin" /> : <Plus />}{isAddingMember ? "Adding..." : "Add to team"}</Button>
+                </div>
+              </form> : <div className="border border-success/30 bg-success/10 p-5 text-sm text-success"><CheckCircle2 className="mb-3" size={22} /><p className="font-semibold">Your team has reached the maximum of {MAX_TEAM_SIZE} people.</p></div>}
               </div>
-            </form> : <div className="border border-success/30 bg-success/10 p-5 text-sm text-success"><CheckCircle2 className="mb-3" size={22} /><p className="font-semibold">Your team has reached the maximum of {MAX_TEAM_SIZE} people.</p></div>}
-          </aside>
+            )}
+
+            {/* Kept mounted while hidden so unsaved report edits survive switching sections. */}
+            {canFileFinalReport && (
+              <section id="final-submission" hidden={section !== "final"} className="scroll-mt-24 space-y-6">
+                <FinalSubmissionIntro />
+                <FinalSubmissionForm
+                  accessToken={dashboard.accessToken}
+                  roster={[
+                    { memberId: "lead", name: dashboard.fullName },
+                    ...dashboard.members.map((member) => ({ memberId: member.id, name: member.fullName })),
+                  ]}
+                  problemTitle={problem?.title ?? dashboard.problemCode}
+                  onSessionExpired={expireSession}
+                />
+              </section>
+            )}
+          </div>
         </div>
       </div>
     </div>

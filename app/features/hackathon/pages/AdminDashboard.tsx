@@ -18,6 +18,7 @@ import {
   Ticket,
   Award,
   ReceiptText,
+  ClipboardCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTheme } from "~/features/hackathon/contexts/ThemeContext";
@@ -34,6 +35,7 @@ import type {
   ReviewStatus,
   SolutionSubmission,
 } from "~/features/hackathon/types";
+import { FinalSubmissionsPanel } from "~/features/hackathon/components/FinalSubmissionsPanel";
 import { SummitRegistrationsPanel } from "~/features/summit/components/SummitRegistrationsPanel";
 import { RefundRequestsPanel } from "~/features/summit/components/RefundRequestsPanel";
 import { REGISTRATION_TYPE } from "~/features/summit/types";
@@ -50,7 +52,7 @@ type AdminItem = SolutionSubmission | MentorApplication;
  * Hackathon review tabs share one data shape and one accept/reject flow; the
  * summit tabs are payment and ticket driven, so they live in their own panels.
  */
-type AdminTab = "solutions" | "mentors" | "delegate" | "nominations" | "refunds";
+type AdminTab = "solutions" | "mentors" | "final" | "delegate" | "nominations" | "refunds";
 
 const HACKATHON_TABS: AdminTab[] = ["solutions", "mentors"];
 
@@ -222,6 +224,15 @@ export default function AdminDashboard() {
             <Users className="w-4 h-4" />
             Mentors
           </button>
+          <button
+            onClick={() => { setActiveTab('final'); setStatusFilter(""); setSelectedItem(null); }}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
+              activeTab === 'final' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+            }`}
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            Final Submissions
+          </button>
 
           <p className="px-4 pt-5 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
             Devbhoomi AI Summit
@@ -284,6 +295,8 @@ export default function AdminDashboard() {
           />
         ) : activeTab === 'refunds' ? (
           <RefundRequestsPanel onUnauthorized={handleSignOut} />
+        ) : activeTab === 'final' ? (
+          <FinalSubmissionsPanel onUnauthorized={handleSignOut} />
         ) : (
           <>
         <header className="h-16 border-b border-border bg-card/50 backdrop-blur-sm flex items-center justify-between px-6 sticky top-0 z-10">
